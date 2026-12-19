@@ -42,3 +42,26 @@ class MaxMindGeolocationClientTest(unittest.TestCase):
         with self.assertRaises(Exception) as context:
             client.lookup_host("www.google.com")
         self.assertIn("unable to lookup host", str(context.exception))
+
+    def test_lookup_host_empty_and_null_payloads(self):
+        for payload in (b"", b"\x00", b"   ", b"null", b"{}"):
+            response = Response(Request("/dummy"))
+            response.payload = payload
+            _, client = self._create_client(response)
+            self.assertEqual({}, client.lookup_host("8.8.8.8"))
+
+    def test_lookup_host_invalid_json_raises(self):
+        response = Response(Request("/dummy"))
+        response.payload = b"not-json"
+        _, client = self._create_client(response)
+        with self.assertRaises(ValueError):
+            client.lookup_host("8.8.8.8")
+
+    def test_lookup_host_invalid_host_raises(self):
+        response = Response(Request("/dummy"))
+        response.payload = b"{}"
+        dxl_client, client = self._create_client(response)
+        for bad_host in (None, "", "   ", 123):
+            with self.assertRaises(ValueError):
+                client.lookup_host(bad_host)
+        self.assertFalse(dxl_client.sync_request.called)

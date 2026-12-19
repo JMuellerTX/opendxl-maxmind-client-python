@@ -20,7 +20,11 @@ class MaxMindGeolocationClient(Client):
 
         :param host: The host/IP to lookup
         :return: A dictionary (``dict``) containing the details of the Geolocation lookup
+        :raises ValueError: If ``host`` is not a non-empty string.
         """
+        if not isinstance(host, str) or not host.strip():
+            raise ValueError("host must be a non-empty string")
+
         # Create the DXL request message
         request = Request(self.HOST_LOOKUP_TOPIC)
 
@@ -32,4 +36,9 @@ class MaxMindGeolocationClient(Client):
 
         # Convert the JSON payload in the DXL response message to a Python dictionary
         # and return it.
-        return MessageUtils.json_payload_to_dict(response) or {}
+        if not response.payload:
+            return {}
+        payload = MessageUtils.decode_payload(response).rstrip("\0").strip()
+        if not payload or payload == "null":
+            return {}
+        return MessageUtils.json_to_dict(payload) or {}
